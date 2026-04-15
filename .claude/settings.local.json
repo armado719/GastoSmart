@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/Usuario/.claude/skills/subagent-driven-development/**)"
+    ]
+  }
+}

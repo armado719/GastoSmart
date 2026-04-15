@@ -1,0 +1,40 @@
+package com.tuapp.gastosmart
+
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ktx.toObjects
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+class FirestoreManager {
+    private val firestore = FirebaseFirestore.getInstance()
+    private val collection = firestore.collection("expenses")
+
+    fun addExpense(expense: Expense, onResult: (Boolean) -> Unit) {
+        val id = collection.document().id
+        val newExpense = expense.copy(id = id)
+        collection.document(id).set(newExpense)
+            .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+
+    fun getExpenses(userId: String): Flow<List<Expense>> = callbackFlow {
+        val subscription = collection
+            .whereEqualTo("userId", userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    val expenses = snapshot.toObjects<Expense>()
+                    trySend(expenses)
+                }
+            }
+        awaitClose { subscription.remove() }
+    }
+
+    fun deleteExpense(expenseId: String, onResult: (Boolean) -> Unit) {
+        collection.document(expenseId).delete()
+            .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+}
