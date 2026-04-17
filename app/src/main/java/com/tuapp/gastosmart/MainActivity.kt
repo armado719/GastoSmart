@@ -20,6 +20,7 @@ import com.tuapp.gastosmart.navigation.BottomNavItem
 import com.tuapp.gastosmart.navigation.NavGraph
 import com.tuapp.gastosmart.services.NotificationHelper
 import com.tuapp.gastosmart.ui.auth.AuthScreen
+import com.tuapp.gastosmart.ui.lock.LockScreen
 import com.tuapp.gastosmart.ui.theme.GastoSmartTheme
 
 class MainActivity : ComponentActivity() {
@@ -45,10 +46,12 @@ class MainActivity : ComponentActivity() {
                     var isLoggedIn by remember {
                         mutableStateOf(FirebaseAuth.getInstance().currentUser != null)
                     }
-                    if (isLoggedIn) {
-                        MainScreen(onSignOut = { isLoggedIn = false })
-                    } else {
-                        AuthScreen(onAuthSuccess = { isLoggedIn = true })
+                    var isUnlocked by remember { mutableStateOf(false) }
+
+                    when {
+                        !isLoggedIn -> AuthScreen(onAuthSuccess = { isLoggedIn = true })
+                        !isUnlocked -> LockScreen(onUnlocked = { isUnlocked = true })
+                        else -> MainScreen(onSignOut = { isLoggedIn = false; isUnlocked = false })
                     }
                 }
             }

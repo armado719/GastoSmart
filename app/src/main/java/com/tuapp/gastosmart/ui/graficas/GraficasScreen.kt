@@ -18,6 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.ui.platform.LocalContext
+import com.tuapp.gastosmart.services.PdfExporter
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,8 +50,12 @@ private val TextPrimary = Color(0xFFE8F4FD)
 private val TextSecondary = Color(0xFF8BA7C0)
 
 @Composable
-fun GraficasScreen(vm: GraficasViewModel = viewModel()) {
+fun GraficasScreen(
+    vm: GraficasViewModel = viewModel(),
+    onNavigateToExport: (Int, Int, Double) -> Unit = { _, _, _ -> }
+) {
     val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -58,12 +65,22 @@ fun GraficasScreen(vm: GraficasViewModel = viewModel()) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Mis Gráficas",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Mis Gráficas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            if (state.totalMonth > 0) {
+                IconButton(onClick = {
+                    PdfExporter.exportMonthlyReport(
+                        context,
+                        emptyList(),
+                        state.selectedMonth,
+                        state.selectedYear,
+                        0.0
+                    )
+                }) {
+                    Icon(Icons.Default.PictureAsPdf, contentDescription = "Exportar PDF", tint = AccentTeal)
+                }
+            }
+        }
 
         MonthSelectorCard(
             monthLabel = state.monthLabel,
@@ -72,6 +89,10 @@ fun GraficasScreen(vm: GraficasViewModel = viewModel()) {
         )
 
         SummaryCard(total = state.totalMonth)
+
+        if (state.projectionLabel.isNotEmpty()) {
+            ProjectionCard(projected = state.projectedMonth, label = state.projectionLabel)
+        }
 
         if (state.donutSlices.isNotEmpty()) {
             DonutCard(slices = state.donutSlices, total = state.totalMonth)
@@ -228,6 +249,32 @@ private fun BarCard(bars: List<BarData>) {
                 bars = bars,
                 highlightColor = AccentTeal,
                 baseColor = NavyCardLight
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProjectionCard(projected: Double, label: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Proyección del mes", fontSize = 13.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                Text(label, fontSize = 12.sp, color = Color(0xFFFFB74D))
+            }
+            Text(
+                "$${"%.0f".format(projected)}",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFFFFB74D)
             )
         }
     }

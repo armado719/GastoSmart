@@ -6,9 +6,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -29,6 +31,8 @@ fun ExpensesScreen(
     onSignOut: () -> Unit,
     onNavigateToRecurring: () -> Unit = {},
     onNavigateToCategories: () -> Unit = {},
+    onNavigateToScanner: () -> Unit = {},
+    onNavigateToAccounts: () -> Unit = {},
     viewModel: ExpensesViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -49,6 +53,12 @@ fun ExpensesScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Mis Finanzas", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = onNavigateToAccounts) {
+                        Icon(Icons.Default.AccountBalance, contentDescription = "Cuentas")
+                    }
+                    IconButton(onClick = onNavigateToScanner) {
+                        Icon(Icons.Default.Receipt, contentDescription = "Escanear recibo")
+                    }
                     IconButton(onClick = onNavigateToCategories) {
                         Icon(Icons.Default.Category, contentDescription = "Categorías")
                     }

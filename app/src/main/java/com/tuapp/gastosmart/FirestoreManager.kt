@@ -2,6 +2,7 @@ package com.tuapp.gastosmart
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ktx.toObjects
+import com.tuapp.gastosmart.data.model.Account
 import com.tuapp.gastosmart.data.model.Budget
 import com.tuapp.gastosmart.data.model.CustomCategory
 import com.tuapp.gastosmart.data.model.Income
@@ -161,6 +162,29 @@ class FirestoreManager {
 
     fun deleteCustomCategory(id: String, onResult: (Boolean) -> Unit) {
         categoriesCollection.document(id).delete()
+            .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+
+    // Accounts
+    private val accountsCollection = firestore.collection("accounts")
+
+    fun addAccount(account: Account, onResult: (Boolean) -> Unit) {
+        val id = accountsCollection.document().id
+        accountsCollection.document(id).set(account.copy(id = id))
+            .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+
+    fun getAccounts(userId: String): Flow<List<Account>> = callbackFlow {
+        val sub = accountsCollection.whereEqualTo("userId", userId)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { close(err); return@addSnapshotListener }
+                if (snap != null) trySend(snap.toObjects(Account::class.java))
+            }
+        awaitClose { sub.remove() }
+    }
+
+    fun deleteAccount(id: String, onResult: (Boolean) -> Unit) {
+        accountsCollection.document(id).delete()
             .addOnCompleteListener { onResult(it.isSuccessful) }
     }
 }

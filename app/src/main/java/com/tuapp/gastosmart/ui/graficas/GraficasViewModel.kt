@@ -18,6 +18,8 @@ data class GraficasUiState(
     val donutSlices: List<DonutSlice> = emptyList(),
     val monthBars: List<BarData> = emptyList(),
     val totalMonth: Double = 0.0,
+    val projectedMonth: Double = 0.0,
+    val projectionLabel: String = "",
     val monthLabel: String = "",
     val selectedMonth: Int = Calendar.getInstance().get(Calendar.MONTH),
     val selectedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
@@ -113,10 +115,29 @@ class GraficasViewModel(
             BarData(label = monthNamesShort[m], value = sum, highlighted = (m == month && y == year))
         }
 
+        // Projection: only for current month
+        val now = Calendar.getInstance()
+        val isCurrentMonth = month == now.get(Calendar.MONTH) && year == now.get(Calendar.YEAR)
+        val projected: Double
+        val projLabel: String
+        if (isCurrentMonth && total > 0) {
+            val dayOfMonth = now.get(Calendar.DAY_OF_MONTH)
+            val daysInMonth = now.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val dailyAvg = total / dayOfMonth
+            projected = dailyAvg * daysInMonth
+            val diff = projected - total
+            projLabel = "Proyección: $${"%.0f".format(projected)} (+$${"%.0f".format(diff)} más)"
+        } else {
+            projected = 0.0
+            projLabel = ""
+        }
+
         _uiState.value = _uiState.value.copy(
             donutSlices = slices,
             monthBars = bars,
             totalMonth = total,
+            projectedMonth = projected,
+            projectionLabel = projLabel,
             isLoading = false
         )
     }
