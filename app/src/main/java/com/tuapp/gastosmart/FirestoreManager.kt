@@ -3,6 +3,7 @@ package com.tuapp.gastosmart
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ktx.toObjects
 import com.tuapp.gastosmart.data.model.Budget
+import com.tuapp.gastosmart.data.model.Income
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -61,5 +62,23 @@ class FirestoreManager {
     fun deleteBudget(budgetId: String, onResult: (Boolean) -> Unit) {
         budgetsCollection.document(budgetId).delete()
             .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+
+    private val incomesCollection = firestore.collection("incomes")
+
+    fun addIncome(income: Income, onResult: (Boolean) -> Unit) {
+        val id = incomesCollection.document().id
+        incomesCollection.document(id).set(income.copy(id = id))
+            .addOnCompleteListener { onResult(it.isSuccessful) }
+    }
+
+    fun getIncomes(userId: String): Flow<List<Income>> = callbackFlow {
+        val subscription = incomesCollection
+            .whereEqualTo("userId", userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { close(error); return@addSnapshotListener }
+                if (snapshot != null) trySend(snapshot.toObjects(Income::class.java))
+            }
+        awaitClose { subscription.remove() }
     }
 }

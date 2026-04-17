@@ -3,15 +3,20 @@ package com.tuapp.gastosmart.ui.expenses
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -22,6 +27,7 @@ fun ExpensesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showBottomSheet by remember { mutableStateOf(false) }
+    var addingIncome by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.errorMessage) {
@@ -35,7 +41,7 @@ fun ExpensesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Mis Gastos", fontWeight = FontWeight.Bold) },
+                title = { Text("Mis Finanzas", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = { viewModel.signOut(); onSignOut() }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Cerrar Sesión")
@@ -47,42 +53,64 @@ fun ExpensesScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showBottomSheet = true },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Agregar") }
-            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SmallFloatingActionButton(
+                    onClick = { addingIncome = true; showBottomSheet = true },
+                    containerColor = Color(0xFF00D4AA),
+                    contentColor = Color(0xFF0A1628)
+                ) {
+                    Icon(Icons.Default.TrendingUp, contentDescription = "Agregar ingreso")
+                }
+                ExtendedFloatingActionButton(
+                    onClick = { addingIncome = false; showBottomSheet = true },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Gasto") }
+                )
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            // Summary row: Ingresos | Gastos | Balance
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Total Gastado", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = "$${String.format("%.2f", uiState.expenses.sumOf { it.amount })}",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                }
+                SummaryCard(
+                    modifier = Modifier.weight(1f),
+                    label = "Ingresos",
+                    amount = uiState.totalIncomes,
+                    color = Color(0xFF00D4AA),
+                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = null, tint = Color(0xFF00D4AA), modifier = Modifier.size(16.dp)) }
+                )
+                SummaryCard(
+                    modifier = Modifier.weight(1f),
+                    label = "Gastos",
+                    amount = uiState.totalExpenses,
+                    color = Color(0xFFFF6B6B),
+                    icon = { Icon(Icons.Default.TrendingDown, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(16.dp)) }
+                )
+                SummaryCard(
+                    modifier = Modifier.weight(1f),
+                    label = "Balance",
+                    amount = uiState.balance,
+                    color = if (uiState.balance >= 0) Color(0xFF00D4AA) else Color(0xFFFF6B6B),
+                    showSign = true
+                )
             }
 
-            Text("Historial", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
+            Text("Últimos gastos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(uiState.expenses, key = { it.id }) { expense ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(uiState.expenses.sortedByDescending { it.date }, key = { it.id }) { expense ->
                     ExpenseItem(expense) { viewModel.deleteExpense(expense.id) }
                 }
             }
@@ -90,10 +118,12 @@ fun ExpensesScreen(
     }
 
     if (showBottomSheet) {
-        AddExpenseBottomSheet(
+        AddTransactionSheet(
+            isIncome = addingIncome,
             onDismiss = { showBottomSheet = false },
             onSave = { description, amount, category ->
-                viewModel.addExpense(description, amount, category)
+                if (addingIncome) viewModel.addIncome(description, amount, category)
+                else viewModel.addExpense(description, amount, category)
                 showBottomSheet = false
             },
             isLoading = uiState.isLoading
@@ -101,9 +131,44 @@ fun ExpensesScreen(
     }
 }
 
+@Composable
+private fun SummaryCard(
+    modifier: Modifier = Modifier,
+    label: String,
+    amount: Double,
+    color: Color,
+    icon: (@Composable () -> Unit)? = null,
+    showSign: Boolean = false
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                icon?.invoke()
+                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            val prefix = if (showSign && amount >= 0) "+" else ""
+            Text(
+                "$prefix$${"%.0f".format(amount)}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddExpenseBottomSheet(
+fun AddTransactionSheet(
+    isIncome: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, Double, String) -> Unit,
     isLoading: Boolean
@@ -111,22 +176,27 @@ fun AddExpenseBottomSheet(
     val sheetState = rememberModalBottomSheetState()
     var description by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    val categories = listOf("Comida", "Transporte", "Ocio", "Salud", "Suscripciones", "Otros")
+
+    val expenseCategories = listOf("Comida", "Transporte", "Ocio", "Salud", "Suscripciones", "Ropa", "Educación", "Hogar", "Otros")
+    val incomeCategories = listOf("Salario", "Freelance", "Inversiones", "Regalo", "Venta", "Otros")
+    val categories = if (isIncome) incomeCategories else expenseCategories
+
     var expanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf(categories[0]) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Nuevo Gasto", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                if (isIncome) "Nuevo Ingreso" else "Nuevo Gasto",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
@@ -134,7 +204,6 @@ fun AddExpenseBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = amount,
@@ -166,21 +235,20 @@ fun AddExpenseBottomSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = {
                     val amt = amount.toDoubleOrNull() ?: 0.0
                     if (description.isNotBlank() && amt > 0) onSave(description, amt, selectedCategory)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading
+                enabled = !isLoading,
+                colors = if (isIncome)
+                    ButtonDefaults.buttonColors(containerColor = Color(0xFF00D4AA), contentColor = Color(0xFF0A1628))
+                else
+                    ButtonDefaults.buttonColors()
             ) {
                 if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
                     Text("Guardar", modifier = Modifier.padding(vertical = 4.dp))
                 }
@@ -188,3 +256,12 @@ fun AddExpenseBottomSheet(
         }
     }
 }
+
+// Keep old AddExpenseBottomSheet as alias for compatibility
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddExpenseBottomSheet(
+    onDismiss: () -> Unit,
+    onSave: (String, Double, String) -> Unit,
+    isLoading: Boolean
+) = AddTransactionSheet(isIncome = false, onDismiss = onDismiss, onSave = onSave, isLoading = isLoading)
