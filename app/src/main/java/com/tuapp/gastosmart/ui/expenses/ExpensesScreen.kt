@@ -1,14 +1,18 @@
 package com.tuapp.gastosmart.ui.expenses
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +27,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun ExpensesScreen(
     onSignOut: () -> Unit,
+    onNavigateToRecurring: () -> Unit = {},
+    onNavigateToCategories: () -> Unit = {},
     viewModel: ExpensesViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -43,6 +49,12 @@ fun ExpensesScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Mis Finanzas", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = onNavigateToCategories) {
+                        Icon(Icons.Default.Category, contentDescription = "Categorías")
+                    }
+                    IconButton(onClick = onNavigateToRecurring) {
+                        Icon(Icons.Default.Repeat, contentDescription = "Recurrentes")
+                    }
                     IconButton(onClick = { viewModel.signOut(); onSignOut() }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Cerrar Sesión")
                     }
@@ -86,14 +98,14 @@ fun ExpensesScreen(
                     label = "Ingresos",
                     amount = uiState.totalIncomes,
                     color = Color(0xFF00D4AA),
-                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = null, tint = Color(0xFF00D4AA), modifier = Modifier.size(16.dp)) }
+                    icon = { Icon(Icons.Default.TrendingUp, null, tint = Color(0xFF00D4AA), modifier = Modifier.size(16.dp)) }
                 )
                 SummaryCard(
                     modifier = Modifier.weight(1f),
                     label = "Gastos",
                     amount = uiState.totalExpenses,
                     color = Color(0xFFFF6B6B),
-                    icon = { Icon(Icons.Default.TrendingDown, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(16.dp)) }
+                    icon = { Icon(Icons.Default.TrendingDown, null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(16.dp)) }
                 )
                 SummaryCard(
                     modifier = Modifier.weight(1f),
@@ -102,6 +114,13 @@ fun ExpensesScreen(
                     color = if (uiState.balance >= 0) Color(0xFF00D4AA) else Color(0xFFFF6B6B),
                     showSign = true
                 )
+            }
+
+            // Smart alerts
+            if (uiState.smartAlerts.isNotEmpty()) {
+                uiState.smartAlerts.forEach { alert ->
+                    SmartAlertBanner(message = alert.message, isWarning = alert.isWarning)
+                }
             }
 
             Text("Últimos gastos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -128,6 +147,25 @@ fun ExpensesScreen(
             },
             isLoading = uiState.isLoading
         )
+    }
+}
+
+@Composable
+private fun SmartAlertBanner(message: String, isWarning: Boolean) {
+    val bgColor = if (isWarning) Color(0xFF2A1F0A) else Color(0xFF2A0A0A)
+    val borderColor = if (isWarning) Color(0xFFFFE66D) else Color(0xFFFF6B6B)
+    val textColor = if (isWarning) Color(0xFFFFE66D) else Color(0xFFFF6B6B)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bgColor, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(Icons.Default.Warning, null, tint = textColor, modifier = Modifier.size(16.dp))
+        Text(message, fontSize = 12.sp, color = textColor, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -257,7 +295,6 @@ fun AddTransactionSheet(
     }
 }
 
-// Keep old AddExpenseBottomSheet as alias for compatibility
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseBottomSheet(

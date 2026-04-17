@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tuapp.gastosmart.data.model.Expense
 import com.tuapp.gastosmart.data.model.Income
 import com.tuapp.gastosmart.data.repository.AuthRepository
+import com.tuapp.gastosmart.data.repository.BudgetRepository
 import com.tuapp.gastosmart.data.repository.ExpenseRepository
 import com.tuapp.gastosmart.data.repository.IncomeRepository
 import kotlinx.coroutines.Dispatchers
@@ -13,10 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.Calendar
+
+data class SmartAlert(val message: String, val isWarning: Boolean)
 
 data class ExpensesUiState(
     val expenses: List<Expense> = emptyList(),
     val incomes: List<Income> = emptyList(),
+    val smartAlerts: List<SmartAlert> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -28,6 +33,7 @@ data class ExpensesUiState(
 class ExpensesViewModel(
     private val expenseRepository: ExpenseRepository = ExpenseRepository(),
     private val incomeRepository: IncomeRepository = IncomeRepository(),
+    private val budgetRepository: BudgetRepository = BudgetRepository(),
     private val authRepository: AuthRepository = AuthRepository()
 ) : ViewModel() {
 
@@ -48,11 +54,49 @@ class ExpensesViewModel(
         viewModelScope.launch {
             combine(
                 expenseRepository.getExpenses(userId),
-                incomeRepository.getIncomes(userId)
-            ) { expenses, incomes ->
-                Pair(expenses, incomes)
-            }.collect { (expenses, incomes) ->
-                _uiState.value = _uiState.value.copy(expenses = expenses, incomes = incomes)
+                incomeRepository.getIncomes(userId),
+                budgetRepository.getBudgets(userId)
+            ) { expenses, incomes, budgets ->
+                Triple(expenses, incomes, budgets)
+            }.collect { (expenses, incomes, budgets) ->
+                val alerts = buildSmartAlerts(expenses, budgets)
+                _uiState.value = _uiState.value.copy(
+                    expenses = expenses,
+                    incomes = incomes,
+                    smartAlerts = alerts
+                )
+            }
+        }
+    }
+
+    private fun buildSmartAlerts(
+        expenses: List<Expense>,
+        budgets: List<com.tuapp.gastosmart.data.model.Budget>
+    ): List<SmartAlert> {
+        val cal = Calendar.getInstance()
+        val month = cal.get(Calendar.MONTH)
+        val year = cal.get(Calendar.YEAR)
+
+        val monthExpenses = expenses.filter { expense ->
+            cal.timeInMillis = expense.date
+            cal.get(Calendar.MONTH) == month && cal.get(Calendar.YEAR) == year
+        }
+
+        return budgets.mapNotNull { budget ->
+            val spent = monthExpenses
+                .filter { it.category.equals(budget.category, ignoreCase = true) }
+                .sumOf { it.amount }
+            val pct = if (budget.limitAmount > 0) (spent / budget.limitAmount * 100).toInt() else 0
+            when {
+                pct >= 100 -> SmartAlert(
+                    "¡Superaste el límite de ${budget.category}! ($pct%)",
+                    isWarning = false
+                )
+                pct >= 80 -> SmartAlert(
+                    "${budget.category}: $pct% del presupuesto usado",
+                    isWarning = true
+                )
+                else -> null
             }
         }
     }
